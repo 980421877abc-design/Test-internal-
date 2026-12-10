@@ -13317,7 +13317,7 @@ if (enemy) {
       }
     }
     // 移動（凍結則不移動；虎天帝超新星蓄力視為被束縛定身，完全不動；被帶土抓進神威空間者完全凍結；冰雪場地凍結同樣完全不動；被妲己魅惑拉近時也暫停自身移動，避免抵銷拉近效果）
-    if (!b.frozenByVampire && !b.obitoInSpace && !(b.char.type === 'vampire' && b.vampireBiting) && !(b.mageFreezeTimer > 0) && !(b.itachiPinnedTimer > 0) && !b.itachiBiting && !(b.ewRootTimer > 0) && !b.tigerNovaCharging && !b.curseFireCharging && !(b.thunderStunTimer > 0) && !(b.arenaFrozen > 0) && !(b.getoBoundTimer > 0) && !b.getoUltimateCharging && !(b.beachCurrentSuckTimer > 0) && !b.frozenByJoseph && !(b.char.type === 'joseph' && (b.josephState === 'charging' || b.josephUltimateActive)) && !(b.dajiCharmedTimer > 0) && !(b.sansGravityTimer > 0) && !b.sansUltActive && !(b.char.type === 'minato' && (b.minatoStage2Active || (b.minatoSlashPhase && b.minatoSlashPhase !== 'idle') || (b.minatoRasenganPhase && b.minatoRasenganPhase !== 'idle'))) && !b.dragonStationary && !(b.char.type === 'ew' && b.ewSkill3Active)) {
+    if (!b.frozenByVampire && !b.obitoInSpace && !(b.char.type === 'vampire' && b.vampireBiting) && !(b.mageFreezeTimer > 0) && !(b.itachiPinnedTimer > 0) && !b.itachiBiting && !(b.ewRootTimer > 0) && !b.tigerNovaCharging && !b.curseFireCharging && !(b.thunderStunTimer > 0) && !(b.arenaFrozen > 0) && !(b.getoBoundTimer > 0) && !b.getoUltimateCharging && !(b.beachCurrentSuckTimer > 0) && !b.frozenByJoseph && !(b.char.type === 'joseph' && (b.josephState === 'charging' || b.josephUltimateActive)) && !(b.dajiCharmedTimer > 0) && !(b.sansGravityTimer > 0) && !b.sansUltActive && !(b.char.type === 'minato' && (b.minatoStage2Active || (b.minatoSlashPhase && b.minatoSlashPhase !== 'idle') || (b.minatoRasenganPhase && b.minatoRasenganPhase !== 'idle'))) && !b.dragonStationary && !(b.char.type === 'ew' && b.ewSkill3Active) && !(b.char.type === 'hippasus' && b.hippasusDashing)) {
       const slowEffect = getStatusEffect(b, 'slow');
       const slowFactor = slowEffect && Number.isFinite(slowEffect.strength) ? slowEffect.strength : CURSE_SLASH_SLOW_FACTOR;
       const speedMul = (slowEffect ? slowFactor : 1.0) * (b.inSandZone ? ARENA_SAND_SLOW_FACTOR : 1.0) *
@@ -40334,6 +40334,7 @@ function launchBossBattle(teamIds, boss, requestedDefinition = null) {
 <script src="js_main/gojo_bgm.js"></script>
 <script src="js_main/sandbox.js"></script>
 <script src="js_main/sakura.js"></script>
+<script src="js_main/hippasus.js"></script>
 <script src="js_main/boshi.js"></script>
 <script src="js_main/gunner.js"></script>
 </body>
