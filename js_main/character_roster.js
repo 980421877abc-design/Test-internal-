@@ -734,6 +734,23 @@ vsQuotes: {
     loseQuote: '櫻花…還不能在此刻凋零……'
   },
   {
+    id: 'hippasus', emoji: '√', weapon: '📐', name: '無理者・希帕索斯',
+    desc: '發現 √2 無法寫成兩個整數之比，動搖了畢氏學派的信仰，傳說被沉入海中。他沒有消失，而是化為「無理」本身。',
+    stats: ['極限收斂', '芝諾悖論', '餘弦波', '根號二衝擊', '疊合函數炮', '費氏數列追蹤彈', '文氏圖交集'],
+    skills: [
+      `被動「極限收斂」：每次命中敵人疊加一層，每層自身傷害 +${Math.round(HIPPASUS_CONVERGENCE_PER_STACK*100)}%，上限 ${HIPPASUS_CONVERGENCE_MAX_STACKS} 層（+${Math.round(HIPPASUS_CONVERGENCE_MAX_STACKS*HIPPASUS_CONVERGENCE_PER_STACK*100)}%）；${HIPPASUS_CONVERGENCE_RESET_WINDOW}秒內未命中則層數全部歸零。`,
+      `被動「芝諾悖論」：受擊後 ${HIPPASUS_ZENO_WINDOW}秒內再受擊，傷害依次 ×½ → ×¼ → ×⅛；身處自己的文氏圖領域內時，窗口延長至 ${HIPPASUS_ZENO_WINDOW*HIPPASUS_ZENO_WINDOW_DOMAIN_MULT}秒。`,
+      `普攻「餘弦波」：沿正弦軌跡彈道前進，造成 ${HIPPASUS_COS_WAVE_DAMAGE} 傷害，擺幅隨收斂層數增加，CD ${HIPPASUS_COS_WAVE_INTERVAL}s。`,
+      `技能一「根號二衝擊」：橫段擦撞 ${HIPPASUS_SQRT2_GRAZE_DAMAGE} 傷 → 直段撞擊 ${HIPPASUS_SQRT2_IMPACT_DAMAGE} 傷，合計 ${HIPPASUS_SQRT2_GRAZE_DAMAGE + HIPPASUS_SQRT2_IMPACT_DAMAGE}，命中後留下 √2 印記 ${HIPPASUS_SQRT2_MARK_DURATION}秒，CD ${HIPPASUS_SQRT2_CD}s。`,
+      `技能二「cos / sin 疊合函數炮」：基礎傷害 ${HIPPASUS_FUSE_BASE_DAMAGE}，場上「×2」道具可疊加頻率與傷害，最多 ${HIPPASUS_FUSE_MAX_LAYERS} 層（滿層傷害 ×${HIPPASUS_FUSE_DAMAGE_PER_LAYER_MULT**HIPPASUS_FUSE_MAX_LAYERS}），CD ${HIPPASUS_FUSE_CD}s。`,
+      `技能三「費氏數列追蹤彈」：依費氏數列發射追蹤彈（1/1/2/3/5/8 顆），單顆 ${HIPPASUS_FIB_BULLET_DAMAGE} 傷，第 ${HIPPASUS_FIB_MAX_USE_INDEX} 次後重置，CD ${HIPPASUS_FIB_CD}s。`,
+      `大招「數學領域・文氏圖交集」：生成兩個半徑 ${HIPPASUS_VENN_RADIUS}px 的圓，交集區受傷 ×${HIPPASUS_VENN_INTERSECTION_DMG_MULT}、移速 -${Math.round(HIPPASUS_VENN_INTERSECTION_SLOW*100)}%；單圓內移速 -${Math.round(HIPPASUS_VENN_SINGLE_SLOW*100)}%，持續 ${HIPPASUS_VENN_DURATION}s，CD ${HIPPASUS_VENN_CD}s。`
+    ],
+    color: '#ffd54a', glowColor: 'rgba(255,213,74,0.75)', type: 'hippasus',
+    winQuote: '你量不出我的長度。',
+    loseQuote: '有限的世界，裝不下我……'
+  },
+  {
     id: 'boshi', emoji: '📡', weapon: '⚡', name: '博士',
     desc: '我懷疑我們活在遊戲世界裡，電磁與量子的操控者。身旁環繞高能電球，因意外的實驗失誤，來到這裡。',
     stats: ['磁暴電湧', '高能電球', '電磁場裝置', '量子躍遷器'],

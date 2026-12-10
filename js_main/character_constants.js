@@ -1522,6 +1522,75 @@ const SAKURA_FULL_BLOOM_CD                 = 10.0;
 const SAKURA_FULL_BLOOM_SPEED_MULT         = 2.0;
 const SAKURA_FULL_BLOOM_TICK_INTERVAL      = 0.2;
 const SAKURA_FULL_BLOOM_DURATION_PER_PETAL = 0.2;
+
+// ============================================================================
+// 無理者 · 希帕索斯 √ 專屬常數
+// ============================================================================
+
+// 基礎數值
+const HIPPASUS_MAX_HP = 900;
+
+// 普攻「餘弦波」cos_wave
+const HIPPASUS_COS_WAVE_DAMAGE   = 44;
+const HIPPASUS_COS_WAVE_INTERVAL = 0.7;
+const HIPPASUS_COS_WAVE_SPEED    = 480;
+const HIPPASUS_COS_WAVE_RANGE    = 420;
+const HIPPASUS_COS_WAVE_AMP      = 18;   // 擺幅 A（px），受被動「極限收斂」層數加成
+const HIPPASUS_COS_WAVE_OMEGA    = 6;    // 頻率 ω（rad/s）
+
+// 技能一「根號二衝擊」sqrt2_impact（L 形路徑：橫段擦撞 → 直段撞擊）
+const HIPPASUS_SQRT2_CD               = 7.0;
+const HIPPASUS_SQRT2_MAX_RANGE        = 520;   // 可發動的最大距離（px）
+const HIPPASUS_SQRT2_GRAZE_DAMAGE     = 16;
+const HIPPASUS_SQRT2_IMPACT_DAMAGE    = 58;
+const HIPPASUS_SQRT2_MARK_DURATION    = 2.0;
+const HIPPASUS_SQRT2_HORIZONTAL_TIME  = 0.12;  // 橫段耗時（秒）
+const HIPPASUS_SQRT2_VERTICAL_SPEED   = 1400;  // 直段衝刺速度（px/s）
+
+// 技能二「cos / sin 疊合函數炮」fuse_wave
+const HIPPASUS_FUSE_CD                     = 10.0;
+const HIPPASUS_FUSE_BASE_DAMAGE            = 114;
+const HIPPASUS_FUSE_DAMAGE_PER_LAYER_MULT  = 1.3;   // 每層疊加傷害倍率（複利）
+const HIPPASUS_FUSE_OMEGA_BASE             = 4;     // 基礎頻率，每層 ×2
+const HIPPASUS_FUSE_MAX_LAYERS             = 3;
+const HIPPASUS_FUSE_ITEM_LIFETIME          = 8.0;   // 「×2」道具存在時間
+const HIPPASUS_FUSE_ITEM_SPAWN_INTERVAL    = 5.0;   // 道具重新生成間隔
+const HIPPASUS_FUSE_ITEM_MAX_ON_FIELD      = 1;
+const HIPPASUS_FUSE_PICKUP_RADIUS          = 24;
+const HIPPASUS_FUSE_PROJECTILE_SPEED       = 360;
+const HIPPASUS_FUSE_PROJECTILE_RANGE       = 540;
+const HIPPASUS_FUSE_HALF_WIDTH_BASE        = 20;    // 波峰基礎半寬（px）
+const HIPPASUS_FUSE_HALF_WIDTH_PER_LAYER   = 8;     // 每層疊加的額外半寬
+
+// 技能三「費氏數列追蹤彈」fibonacci_seek
+const HIPPASUS_FIB_CD              = 12.0;
+const HIPPASUS_FIB_BULLET_DAMAGE   = 15;
+const HIPPASUS_FIB_BULLET_SPEED    = 520;
+const HIPPASUS_FIB_BULLET_TURN_RATE= 6.0;   // 追蹤轉向速率（rad/s）
+const HIPPASUS_FIB_STAGGER         = 0.09;  // 每顆間隔 90ms
+const HIPPASUS_FIB_MAX_USE_INDEX   = 6;     // 第 6 次後重置回 F(1)
+const HIPPASUS_FIB_BULLET_RADIUS   = 6;
+const HIPPASUS_FIB_BULLET_LIFETIME = 2.6;
+
+// 技能四（大招）「數學領域 · 文氏圖交集」venn_field
+const HIPPASUS_VENN_CD                   = 18.0;
+const HIPPASUS_VENN_DURATION             = 5.0;
+const HIPPASUS_VENN_RADIUS               = 70;
+const HIPPASUS_VENN_CENTER_DIST          = 84;
+const HIPPASUS_VENN_INTERSECTION_DMG_MULT= 1.5;
+const HIPPASUS_VENN_INTERSECTION_SLOW    = 0.30;  // 交集區減速幅度
+const HIPPASUS_VENN_SINGLE_SLOW          = 0.15;  // 單圓減速幅度
+
+// 被動一「極限收斂」convergence
+const HIPPASUS_CONVERGENCE_MAX_STACKS   = 20;
+const HIPPASUS_CONVERGENCE_PER_STACK    = 0.02;
+const HIPPASUS_CONVERGENCE_RESET_WINDOW = 3.0;
+
+// 被動二「芝諾悖論」zeno
+const HIPPASUS_ZENO_WINDOW            = 0.5;
+const HIPPASUS_ZENO_WINDOW_DOMAIN_MULT= 2.0;  // 身處文氏圖領域內時窗口倍率
+const HIPPASUS_ZENO_MAX_CHAIN         = 3;    // ½ → ¼ → ⅛，最多三段
+
 // ============================================================================
 // 博士📡 專屬常數
 // ============================================================================
