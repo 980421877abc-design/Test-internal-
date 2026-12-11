@@ -1546,6 +1546,9 @@ const HIPPASUS_SQRT2_IMPACT_DAMAGE    = 58;
 const HIPPASUS_SQRT2_MARK_DURATION    = 2.0;
 const HIPPASUS_SQRT2_HORIZONTAL_TIME  = 0.12;  // 橫段耗時（秒）
 const HIPPASUS_SQRT2_VERTICAL_SPEED   = 1400;  // 直段衝刺速度（px/s）
+const HIPPASUS_SQRT2_DIAGONAL_MULT    = 1.5;   // 斜邊（斜線）命中的傷害倍率，高於橫／直命中
+const HIPPASUS_SQRT2_SLANT_TOLERANCE  = 14;    // 第二段起點敵人偏離軸線超過幾 px 就轉為斜邊衝撞
+const HIPPASUS_SQRT2_FIRST_LEG        = 'short'; // 第一段走差距較小的軸（'short'）或較大的軸（'long'）
 
 // 技能二「cos / sin 疊合函數炮」fuse_wave
 const HIPPASUS_FUSE_CD                     = 10.0;
@@ -1563,7 +1566,7 @@ const HIPPASUS_FUSE_HALF_WIDTH_BASE        = 20;    // 波峰基礎半寬（px�
 const HIPPASUS_FUSE_HALF_WIDTH_PER_LAYER   = 8;     // 每層疊加的額外半寬
 
 // 技能三「費氏數列追蹤彈」fibonacci_seek
-const HIPPASUS_FIB_CD              = 12.0;
+const HIPPASUS_FIB_CD              = 3.0;
 const HIPPASUS_FIB_BULLET_DAMAGE   = 15;
 const HIPPASUS_FIB_BULLET_SPEED    = 520;
 const HIPPASUS_FIB_BULLET_TURN_RATE= 6.0;   // 追蹤轉向速率（rad/s）
