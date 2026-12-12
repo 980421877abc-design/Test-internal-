@@ -754,9 +754,9 @@ vsQuotes: {
     skills: [
       `被動「極限收斂」：每次命中敵人疊加一層，每層自身傷害 +${Math.round(HIPPASUS_CONVERGENCE_PER_STACK*100)}%，上限 ${HIPPASUS_CONVERGENCE_MAX_STACKS} 層（+${Math.round(HIPPASUS_CONVERGENCE_MAX_STACKS*HIPPASUS_CONVERGENCE_PER_STACK*100)}%）；${HIPPASUS_CONVERGENCE_RESET_WINDOW}秒內未命中則層數全部歸零。`,
       `被動「芝諾悖論」：受擊後 ${HIPPASUS_ZENO_WINDOW}秒內再受擊，傷害依次 ×½ → ×¼ → ×⅛；身處自己的文氏圖領域內時，窗口延長至 ${HIPPASUS_ZENO_WINDOW*HIPPASUS_ZENO_WINDOW_DOMAIN_MULT}秒。`,
-      `普攻「餘弦波」：沿正弦軌跡彈道前進，造成 ${HIPPASUS_COS_WAVE_DAMAGE} 傷害，擺幅隨收斂層數增加，CD ${HIPPASUS_COS_WAVE_INTERVAL}s。`,
+      `普攻「餘弦波」：沿正弦軌跡彈道前進，造成 ${HIPPASUS_COS_WAVE_DAMAGE} 傷害，擺幅隨收斂層數增加；持有「×2」層數時頻率翻倍、傷害 ×${HIPPASUS_FUSE_DAMAGE_PER_LAYER_MULT}（永久層數），CD ${HIPPASUS_COS_WAVE_INTERVAL}s。`,
       `技能一「根號二衝擊」：依雙方位置決定先橫後直或先直後橫，第一段擦撞 ${HIPPASUS_SQRT2_GRAZE_DAMAGE} 傷，第二段撞擊 ${HIPPASUS_SQRT2_IMPACT_DAMAGE} 傷；敵人偏離軸線時轉為斜邊衝撞，傷害 ×${HIPPASUS_SQRT2_DIAGONAL_MULT}；命中後留下 √2 印記 ${HIPPASUS_SQRT2_MARK_DURATION}秒，CD ${HIPPASUS_SQRT2_CD}s。`,
-      `技能二「cos / sin 疊合函數炮」：基礎傷害 ${HIPPASUS_FUSE_BASE_DAMAGE}，場上「×2」道具可疊加頻率與傷害，最多 ${HIPPASUS_FUSE_MAX_LAYERS} 層（滿層傷害 ×${HIPPASUS_FUSE_DAMAGE_PER_LAYER_MULT**HIPPASUS_FUSE_MAX_LAYERS}），CD ${HIPPASUS_FUSE_CD}s。`,
+      `技能二「cos / sin 疊合函數炮」：基礎傷害 ${HIPPASUS_FUSE_BASE_DAMAGE}，場上「×2」道具撿到後永久疊加頻率與傷害（不消耗），最多 ${HIPPASUS_FUSE_MAX_LAYERS} 層，普攻也吃加成（滿層傷害 ×${HIPPASUS_FUSE_DAMAGE_PER_LAYER_MULT**HIPPASUS_FUSE_MAX_LAYERS}），CD ${HIPPASUS_FUSE_CD}s。`,
       `技能三「費氏數列追蹤彈」：依費氏數列發射追蹤彈（1/1/2/3/5/8 顆，依黃金螺旋排列射出），單顆 ${HIPPASUS_FIB_BULLET_DAMAGE} 傷，第 ${HIPPASUS_FIB_MAX_USE_INDEX} 次後重置，CD ${HIPPASUS_FIB_CD}s。`,
       `大招「數學領域・文氏圖交集」：生成兩個半徑 ${HIPPASUS_VENN_RADIUS}px 的圓，交集區內目標受到的所有傷害（不分來源）×${HIPPASUS_VENN_INTERSECTION_DMG_MULT}、移速 -${Math.round(HIPPASUS_VENN_INTERSECTION_SLOW*100)}%；單圓內移速 -${Math.round(HIPPASUS_VENN_SINGLE_SLOW*100)}%，持續 ${HIPPASUS_VENN_DURATION}s，CD ${HIPPASUS_VENN_CD}s。`
     ],

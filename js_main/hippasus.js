@@ -471,12 +471,16 @@
     const angle = Math.atan2(enemy.y - b.y, enemy.x - b.x);
     const stacks = Math.min(CONV_MAX_STACKS, b.hippasusConvergenceStacks || 0);
     const amp = COS_AMP * (1 + stacks / CONV_MAX_STACKS); // 被收斂層數放大擺幅
+    // 吃到「×2」頻率層數：每層 ω 翻倍、傷害 ×FUSE_LAYER_MULT（永久層數，普攻與疊合函數炮都不會消耗）
+    const layers = b.hippasusFuseLayers || 0;
+    const omega = COS_OMEGA * Math.pow(2, layers);
+    const dmg = COS_DMG * Math.pow(FUSE_LAYER_MULT, layers);
     if (!root.hippasusCosWaves) root.hippasusCosWaves = [];
     root.hippasusCosWaves.push({
       owner: b.player, ownerBall: b,
       x0: b.x, y0: b.y, angle,
       dist: 0, speed: COS_SPEED, maxDist: COS_RANGE,
-      amp, omega: COS_OMEGA, dmg: COS_DMG,
+      amp, omega, dmg, layers,
       hit: false, age: 0, trail: [],
     });
     pushFlash(b.x, b.y, 14, '#ffe28b', 0.18);
@@ -736,7 +740,9 @@
   function updateFuseItems(dt, root) {
     if (!root.hippasusFuseItems) root.hippasusFuseItems = [];
     root.hippasusFuseItemSpawnTimer = (root.hippasusFuseItemSpawnTimer ?? 0) - dt;
-    if (root.hippasusFuseItemSpawnTimer <= 0 && root.hippasusFuseItems.length < FUSE_ITEM_MAX) {
+    const needMore = (root.balls || []).some(b => b && b.hp > 0 && b.char && b.char.type === TYPE
+      && (b.hippasusFuseLayers || 0) < FUSE_MAX_LAYERS);
+    if (needMore && root.hippasusFuseItemSpawnTimer <= 0 && root.hippasusFuseItems.length < FUSE_ITEM_MAX) {
       root.hippasusFuseItemSpawnTimer = FUSE_ITEM_SPAWN;
       spawnFuseItem(root);
     }
@@ -774,7 +780,7 @@
       omega, halfWidth, dmg, layers,
       hitSet: new Set(), age: 0,
     });
-    b.hippasusFuseLayers = 0;
+    // 「×2」層數是永久的：發射疊合函數炮不會消耗層數
     pushFlash(b.x, b.y, 44 + layers * 12, '#aee9ff', 0.45);
     fxRing(b.x, b.y, 10, 70 + layers * 14, '#aee9ff', 0.45, 3.5);
     fxRing(b.x, b.y, 6, 44 + layers * 10, '#ffffff', 0.35, 2);
@@ -1313,8 +1319,8 @@
       c.globalCompositeOperation = 'lighter';
 
       // 虛線描出完整曲線（從起點到目前位置，依取樣步進重建 y = A·sin(ωt)）
-      c.strokeStyle = 'rgba(255,213,74,0.8)';
-      c.lineWidth = 2;
+      c.strokeStyle = w.layers > 0 ? 'rgba(190,235,255,0.9)' : 'rgba(255,213,74,0.8)';
+      c.lineWidth = 2 + w.layers * 0.6;
       c.setLineDash([7, 6]);
       c.lineDashOffset = -w.age * 40; // 虛線緩慢流動，強化「函數曲線」的動態感
       c.beginPath();
@@ -1541,6 +1547,25 @@
     }
   }
 
+  // ── 繪製：永久「×2」層數標記（球下方 1~3 個藍色叉叉，不用文字） ──
+  function drawFuseLayerMarks(c, elapsed, b) {
+    const layers = b.hippasusFuseLayers || 0;
+    if (layers <= 0) return;
+    const y = b.y + getRadius(b) + 16;
+    const gap = 16;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.shadowColor = '#8fd6ff'; c.shadowBlur = 8;
+    for (let i = 0; i < layers; i++) {
+      const x = b.x + (i - (layers - 1) / 2) * gap;
+      const pulse = 0.7 + 0.3 * Math.sin(elapsed * 4 + i);
+      c.strokeStyle = `rgba(190,235,255,${0.9 * pulse})`; c.lineWidth = 1.6;
+      c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke();
+    }
+    c.restore();
+  }
+
   // ── 繪製：被動一「極限收斂」環形量表＋環繞光點 ──
   function drawConvergenceRing(c, elapsed, b) {
     const stacks = Math.min(CONV_MAX_STACKS, b.hippasusConvergenceStacks || 0);
@@ -1628,6 +1653,7 @@
       if (b.hp <= 0) continue;
       drawSqrt2(c, elapsed, b);
       drawConvergenceRing(c, elapsed, b);
+      drawFuseLayerMarks(c, elapsed, b);
     }
 
     drawSqrt2Marks(c, elapsed, root);
