@@ -73,6 +73,12 @@
   const SQRT2_MARK_DUR    = HIPPASUS_SQRT2_MARK_DURATION;
   const SQRT2_H_TIME      = HIPPASUS_SQRT2_HORIZONTAL_TIME;
   const SQRT2_V_SPEED     = HIPPASUS_SQRT2_VERTICAL_SPEED;
+  // 根號二衝擊的可選調參（character_constants.js 有定義就用，沒定義就用預設值）
+  const SQRT2_DIAG_MULT   = (typeof HIPPASUS_SQRT2_DIAGONAL_MULT !== 'undefined') ? HIPPASUS_SQRT2_DIAGONAL_MULT : 1.5;
+  const SQRT2_SLANT_TOL   = (typeof HIPPASUS_SQRT2_SLANT_TOLERANCE !== 'undefined') ? HIPPASUS_SQRT2_SLANT_TOLERANCE : 14;
+  const SQRT2_PIERCE_EXTRA = (typeof HIPPASUS_SQRT2_PIERCE_EXTRA !== 'undefined') ? HIPPASUS_SQRT2_PIERCE_EXTRA : 90;
+  const FIB_LAUNCH_DELAY  = (typeof HIPPASUS_FIB_LAUNCH_DELAY !== 'undefined') ? HIPPASUS_FIB_LAUNCH_DELAY : 0.3;
+  const SQRT2_FIRST_LEG   = (typeof HIPPASUS_SQRT2_FIRST_LEG !== 'undefined') ? HIPPASUS_SQRT2_FIRST_LEG : 'short';
 
   const FUSE_CD           = HIPPASUS_FUSE_CD;
   const FUSE_BASE_DMG     = HIPPASUS_FUSE_BASE_DAMAGE;
@@ -173,6 +179,95 @@
     if (!root || !root.hitFlashes) return;
     root.hitFlashes.push({ x, y, r, alpha: 1, color, t });
   }
+  // ══════════════════════════════════════════════════════════
+  // 通用特效系統（光環 / 火花 / 光刃 / 三角形閃光）：畫在 overlay 上，一律不用文字
+  // ══════════════════════════════════════════════════════════
+  function fxPush(fx) {
+    const root = getRoot();
+    if (!root) return;
+    if (!root.hippasusFx) root.hippasusFx = [];
+    const arr = root.hippasusFx;
+    arr.push(fx);
+    if (arr.length > 420) arr.splice(0, arr.length - 420);
+  }
+  function fxRing(x, y, r0, r1, color, life, lw) {
+    fxPush({ k: 'ring', x, y, r0, r1, color, life, age: 0, lw: lw || 2 });
+  }
+  function fxLine(x1, y1, x2, y2, color, life, lw) {
+    fxPush({ k: 'line', x1, y1, x2, y2, color, life, age: 0, lw: lw || 3 });
+  }
+  function fxTri(pts, color, life) {
+    fxPush({ k: 'tri', pts, color, life, age: 0 });
+  }
+  function fxSparks(x, y, n, vMin, vMax, color, life, size, a0, spread) {
+    for (let i = 0; i < n; i++) {
+      const a = (a0 == null)
+        ? Math.random() * Math.PI * 2
+        : a0 + (Math.random() - 0.5) * (spread == null ? Math.PI * 2 : spread);
+      const v = vMin + Math.random() * (vMax - vMin);
+      fxPush({
+        k: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        color, life: life * (0.6 + Math.random() * 0.6), age: 0, size: size || 2,
+      });
+    }
+  }
+  function updateFx(dt, root) {
+    const arr = root.hippasusFx;
+    if (!arr) return;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const f = arr[i];
+      f.age += dt;
+      if (f.age >= f.life) { arr.splice(i, 1); continue; }
+      if (f.k === 'spark') {
+        f.x += f.vx * dt; f.y += f.vy * dt;
+        const drag = Math.pow(0.02, dt);
+        f.vx *= drag; f.vy *= drag;
+        if (f.rise) f.vy -= f.rise * dt;
+      }
+    }
+  }
+  function drawFx(c, root) {
+    const arr = root.hippasusFx;
+    if (!arr || !arr.length) return;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (const f of arr) {
+      const p = f.age / f.life, a = 1 - p;
+      if (f.k === 'ring') {
+        const r = f.r0 + (f.r1 - f.r0) * (1 - Math.pow(1 - p, 3));
+        c.globalAlpha = a * 0.9;
+        c.strokeStyle = f.color; c.lineWidth = Math.max(0.5, f.lw * a);
+        c.shadowColor = f.color; c.shadowBlur = 8;
+        c.beginPath(); c.arc(f.x, f.y, Math.max(0.5, r), 0, Math.PI * 2); c.stroke();
+      } else if (f.k === 'line') {
+        c.globalAlpha = a;
+        c.shadowColor = f.color; c.shadowBlur = 12;
+        c.strokeStyle = f.color; c.lineWidth = Math.max(0.5, f.lw * a);
+        c.beginPath(); c.moveTo(f.x1, f.y1); c.lineTo(f.x2, f.y2); c.stroke();
+        c.shadowBlur = 0;
+        c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(0.4, f.lw * a * 0.35);
+        c.beginPath(); c.moveTo(f.x1, f.y1); c.lineTo(f.x2, f.y2); c.stroke();
+      } else if (f.k === 'tri') {
+        c.shadowBlur = 0;
+        c.globalAlpha = a * 0.4;
+        c.fillStyle = f.color;
+        c.beginPath(); c.moveTo(f.pts[0][0], f.pts[0][1]);
+        for (let i = 1; i < f.pts.length; i++) c.lineTo(f.pts[i][0], f.pts[i][1]);
+        c.closePath(); c.fill();
+        c.globalAlpha = a * 0.9;
+        c.strokeStyle = f.color; c.lineWidth = 1.6; c.stroke();
+      } else { // spark
+        c.shadowBlur = 0;
+        c.globalAlpha = a;
+        c.strokeStyle = f.color; c.lineWidth = Math.max(0.5, f.size * a);
+        c.beginPath(); c.moveTo(f.x - f.vx * 0.03, f.y - f.vy * 0.03); c.lineTo(f.x, f.y); c.stroke();
+      }
+    }
+    c.restore();
+  }
+
   function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1, dy = y2 - y1;
     const len2 = dx * dx + dy * dy;
@@ -270,6 +365,9 @@
   function onHippasusHit(b) {
     b.hippasusConvergenceStacks = Math.min(CONV_MAX_STACKS, (b.hippasusConvergenceStacks || 0) + 1);
     b.hippasusConvergenceResetTimer = CONV_RESET_WINDOW;
+    const r = getRadius(b);
+    fxRing(b.x, b.y, r + 2, r + 18, '#ffe28b', 0.28, 2);
+    if (b.hippasusConvergenceStacks >= CONV_MAX_STACKS) fxSparks(b.x, b.y, 6, 60, 140, '#fff2c0', 0.4, 2);
   }
 
   // ══════════════════════════════════════════════════════════
@@ -318,6 +416,9 @@
               life: 0.8, maxLife: 0.8, chain,
             });
             if (root.hitFlashes) root.hitFlashes.push({ x: b.x, y: b.y, r: 20 + chain * 6, alpha: 0.85, color: '#9ad1ff', t: 0.26 });
+            fxRing(b.x, b.y, getRadius(b), getRadius(b) + 22 + chain * 10, '#9ad1ff', 0.4, 3);
+            fxRing(b.x, b.y, getRadius(b) * 0.6, getRadius(b) + 10 + chain * 6, '#e6f4ff', 0.3, 1.6);
+            fxSparks(b.x, b.y, 6 + chain * 5, 50, 150, '#cfe8ff', 0.45, 2);
           }
         }
       }
@@ -379,6 +480,8 @@
       hit: false, age: 0, trail: [],
     });
     pushFlash(b.x, b.y, 14, '#ffe28b', 0.18);
+    fxRing(b.x, b.y, 8, 30, '#ffe28b', 0.25, 2);
+    fxSparks(b.x, b.y, 6, 80, 180, '#ffe28b', 0.25, 1.8, angle, 0.8);
     playHit('swing');
   }
 
@@ -398,6 +501,7 @@
       const py = fy + Math.cos(w.angle) * perp;
       w.px = px; w.py = py;
       w.trail.push({ x: px, y: py });
+      if (Math.random() < 0.8) fxSparks(px, py, 1, 8, 30, '#ffe28b', 0.4, 1.6);
       if (w.trail.length > 14) w.trail.shift();
       const wall = getWall(), W = getW(), H = getH();
       if (px < wall || px > W - wall || py < wall || py > H - wall) { arr.splice(i, 1); continue; }
@@ -410,6 +514,8 @@
           applyDmg(foe, dmg, { attackerPlayer: w.owner, attackerBall: owner });
           onHippasusHit(owner);
           pushFlash(px, py, 20, '#ffe28b', 0.26);
+          fxRing(px, py, 4, 30, '#ffe28b', 0.3, 2.5);
+          fxSparks(px, py, 10, 70, 200, '#fff2c0', 0.4, 2);
           playHit('knife');
           w.hit = true;
           break;
@@ -421,110 +527,196 @@
   // ══════════════════════════════════════════════════════════
   // 技能一「根號二衝擊」sqrt2_impact（L 形路徑）
   // ══════════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════════
+  // 根號二衝擊「座標檢測」
+  //   釋放當下讀取雙方座標：dx = 敵.x − 我.x，dy = 敵.y − 我.y
+  //   順序由位置決定（不隨機）：第一段沿「差距較小」的軸對齊（假動作），
+  //   第二段才衝撞（真傷害）。想反過來（先走長邊）把 HIPPASUS_SQRT2_FIRST_LEG 設成 'long'。
+  //   第二段起點重新讀取敵人座標；敵人若偏離軸線超過容許值，衝撞就轉為斜邊，
+  //   斜邊命中的傷害 ×HIPPASUS_SQRT2_DIAGONAL_MULT（比橫／直命中更高）。
+  // ══════════════════════════════════════════════════════════
+  function sqrt2PickFirstAxis(dx, dy) {
+    const xShorter = Math.abs(dx) <= Math.abs(dy);
+    const shortFirst = SQRT2_FIRST_LEG !== 'long';
+    return (xShorter === shortFirst) ? 'x' : 'y';
+  }
+
+  // 敵人相對「第二段應有軸線」的偏移量；超過容許值就是斜線衝撞
+  function sqrt2ClassifyStrike(axis, corner, enemyPos) {
+    const lateral = axis === 'x'
+      ? Math.abs(enemyPos.x - corner.x)   // 先橫後直：第二段應是垂直線 x = corner.x
+      : Math.abs(enemyPos.y - corner.y);  // 先直後橫：第二段應是水平線 y = corner.y
+    return { lateral, slanted: lateral > SQRT2_SLANT_TOL };
+  }
+
+  function sqrt2Finish(b) {
+    b.hippasusSqrt2Phase = 'idle';
+    b.hippasusDashing = false;
+    b.hippasusSqrt2VisualTimer = 0.45;
+  }
+
+  function sqrt2StrikeHit(b, foe, slanted) {
+    const base = slanted ? SQRT2_IMPACT_DMG * SQRT2_DIAG_MULT : SQRT2_IMPACT_DMG;
+    const dmg = hippasusOutDamage(b, foe, base);
+    applyDmg(foe, dmg, { attackerPlayer: b.player, attackerBall: b });
+    onHippasusHit(b);
+    foe.hippasusSqrt2MarkTimer = SQRT2_MARK_DUR;
+    pushFlash(foe.x, foe.y, slanted ? 58 : 40, slanted ? '#ffffff' : '#fff2c0', slanted ? 0.55 : 0.45);
+    // 斜邊命中用特效表示：三角形閃光＋斜邊光刃＋多層震波＋星芒（斜擊更強）
+    const fr = getRadius(foe);
+    const col = slanted ? '#ffffff' : '#fff2c0';
+    const sx = b.hippasusSqrt2StartX, sy = b.hippasusSqrt2StartY;
+    const cx = b.hippasusSqrt2CornerX, cy = b.hippasusSqrt2CornerY;
+    fxTri([[sx, sy], [cx, cy], [foe.x, foe.y]], slanted ? '#ffffff' : '#ffd54a', slanted ? 0.6 : 0.4);
+    fxLine(sx, sy, foe.x, foe.y, col, slanted ? 0.5 : 0.3, slanted ? 7 : 4);
+    fxRing(foe.x, foe.y, fr * 0.5, fr + (slanted ? 90 : 52), col, slanted ? 0.55 : 0.4, slanted ? 4 : 3);
+    fxRing(foe.x, foe.y, fr * 0.3, fr + (slanted ? 50 : 28), '#ffd54a', 0.35, 2.5);
+    fxSparks(foe.x, foe.y, slanted ? 30 : 16, 90, slanted ? 330 : 230, col, 0.5, 2.4);
+    if (slanted) {
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+        const l0 = fr * 0.8, l1 = fr + 50 + Math.random() * 50;
+        fxLine(foe.x + Math.cos(a) * l0, foe.y + Math.sin(a) * l0,
+               foe.x + Math.cos(a) * l1, foe.y + Math.sin(a) * l1, '#ffffff', 0.35, 3);
+      }
+      fxRing(foe.x, foe.y, fr, fr + 130, '#fff6d8', 0.7, 2);
+    }
+    playHit('impact');
+  }
+
   function updateSqrt2(b, dt, root) {
-    if (b.hippasusSqrt2Phase === 'idle') {
+    const phase = b.hippasusSqrt2Phase;
+
+    // ── 待機 → 發動：依雙方座標決定順序 ──
+    if (phase === 'idle') {
       b.hippasusDashing = false;
       if (b.hippasusSqrt2Timer > 0) { b.hippasusSqrt2Timer -= dt; return; }
       const enemy = getNearestEnemyTo(b.x, b.y, b.player);
       if (!enemy) return;
-      if (Math.hypot(enemy.x - b.x, enemy.y - b.y) > SQRT2_MAX_RANGE) return;
+      const dx = enemy.x - b.x, dy = enemy.y - b.y;
+      if (Math.hypot(dx, dy) > SQRT2_MAX_RANGE) return;
 
+      const axis = sqrt2PickFirstAxis(dx, dy);
       b.hippasusSqrt2Timer = SQRT2_CD;
-      b.hippasusSqrt2Phase = 'horizontal';
-      b.hippasusSqrt2PhaseTimer = 0;
       b.hippasusDashing = true;
+      b.hippasusSqrt2Phase = 'seg1';
+      b.hippasusSqrt2PhaseTimer = 0;
+      b.hippasusSqrt2Axis = axis;
       b.hippasusSqrt2StartX = b.x;
       b.hippasusSqrt2StartY = b.y;
-      b.hippasusSqrt2HTargetX = enemy.x;
-      b.hippasusSqrt2HasGrazed = false;
       b.hippasusSqrt2Target = enemy;
-      b.hippasusSqrt2CornerX = enemy.x;
-      b.hippasusSqrt2CornerY = b.y;
+      b.hippasusSqrt2HasGrazed = false;
+      b.hippasusSqrt2HasImpacted = false;
+      b.hippasusSqrt2Slanted = false;
       b.hippasusSqrt2VisualTimer = 0;
       b.hippasusSqrt2Afterimages = [];
+      if (axis === 'x') {
+        b.hippasusSqrt2Seg1Target = enemy.x;
+        b.hippasusSqrt2CornerX = enemy.x; b.hippasusSqrt2CornerY = b.y;
+      } else {
+        b.hippasusSqrt2Seg1Target = enemy.y;
+        b.hippasusSqrt2CornerX = b.x; b.hippasusSqrt2CornerY = enemy.y;
+      }
       pushFlash(b.x, b.y, 24, '#ffd54a', 0.22);
+      fxRing(b.x, b.y, 6, 36, '#ffd54a', 0.3, 2.5);
+      fxSparks(b.x, b.y, 8, 60, 160, '#ffe28b', 0.3, 2);
       return;
     }
 
-    if (b.hippasusSqrt2Phase === 'horizontal') {
+    // ── 第一段：沿單一軸對齊（另一軸每幀直接指定，不受核心 AI 影響）──
+    if (phase === 'seg1') {
+      const axis = b.hippasusSqrt2Axis;
       b.hippasusSqrt2PhaseTimer += dt;
       const t = Math.min(1, b.hippasusSqrt2PhaseTimer / SQRT2_H_TIME);
-      const prevX = b.x;
-      const nx = b.hippasusSqrt2StartX + (b.hippasusSqrt2HTargetX - b.hippasusSqrt2StartX) * t;
+      const px = b.x, py = b.y;
+      const sx = b.hippasusSqrt2StartX, sy = b.hippasusSqrt2StartY;
+      const target = b.hippasusSqrt2Seg1Target;
+      const nx = axis === 'x' ? sx + (target - sx) * t : sx;
+      const ny = axis === 'y' ? sy + (target - sy) * t : sy;
 
-      b.hippasusSqrt2Afterimages.push({ x: prevX, y: b.y, life: 0.22, maxLife: 0.22 });
+      b.hippasusSqrt2Afterimages.push({ x: px, y: py, life: 0.22, maxLife: 0.22 });
       if (!b.hippasusSqrt2HasGrazed) {
         for (const foe of getAllTargets()) {
           if (!foe || foe.hp <= 0) continue;
           if ((foe.player ?? foe.ownerPlayer ?? foe.owner) === b.player) continue;
-          const dist = pointToSegmentDistance(foe.x, foe.y, prevX, b.y, nx, b.y);
-          if (dist < getRadius(foe) + 10) {
+          if (pointToSegmentDistance(foe.x, foe.y, px, py, nx, ny) < getRadius(foe) + 10) {
             b.hippasusSqrt2HasGrazed = true;
             const dmg = hippasusOutDamage(b, foe, SQRT2_GRAZE_DMG);
             applyDmg(foe, dmg, { attackerPlayer: b.player, attackerBall: b });
             onHippasusHit(b);
             pushFlash(foe.x, foe.y, 18, '#ffd54a', 0.2);
+            fxLine(px, py, nx, ny, '#ffd54a', 0.25, 5);
+            fxSparks(foe.x, foe.y, 8, 60, 180, '#ffd54a', 0.35, 2);
             playHit('knife');
           }
         }
       }
-      b.x = nx;
+      b.x = nx; b.y = ny;
 
       if (t >= 1) {
-        b.hippasusSqrt2Phase = 'vertical';
-        b.hippasusSqrt2PhaseTimer = 0;
-        b.hippasusSqrt2CornerX = b.x;
-        b.hippasusSqrt2CornerY = b.y;
+        // 第一段結束：重新讀取敵人座標，決定第二段的衝撞方向
         const tgt = (b.hippasusSqrt2Target && b.hippasusSqrt2Target.hp > 0)
           ? b.hippasusSqrt2Target
           : getNearestEnemyTo(b.x, b.y, b.player);
-        b.hippasusSqrt2VTargetY = tgt ? tgt.y : b.y;
-        b.hippasusSqrt2VTarget = tgt || null;
-        b.hippasusSqrt2HasImpacted = false;
-        pushFlash(b.x, b.y, 24, '#fff2c0', 0.24);
+        b.hippasusSqrt2CornerX = b.x;
+        b.hippasusSqrt2CornerY = b.y;
+        if (!tgt) { sqrt2Finish(b); return; }
+        const cls = sqrt2ClassifyStrike(axis, { x: b.x, y: b.y }, { x: tgt.x, y: tgt.y });
+        let vx = tgt.x - b.x, vy = tgt.y - b.y;
+        if (!cls.slanted) { if (axis === 'x') vx = 0; else vy = 0; } // 沒偏離：維持純橫／直
+        const len = Math.hypot(vx, vy);
+        if (len < 1) { sqrt2Finish(b); return; }
+        b.hippasusSqrt2Phase = 'seg2';
+        b.hippasusSqrt2DirX = vx / len;
+        b.hippasusSqrt2DirY = vy / len;
+        b.hippasusSqrt2Len = len + SQRT2_PIERCE_EXTRA; // 衝過敵人後再多衝一段（穿透）
+        b.hippasusSqrt2HitSet = new Set();
+        b.hippasusSqrt2Traveled = 0;
+        b.hippasusSqrt2Slanted = cls.slanted;
+        pushFlash(b.x, b.y, 24, cls.slanted ? '#ffffff' : '#fff2c0', 0.24);
+        fxRing(b.x, b.y, 4, 28, cls.slanted ? '#ffffff' : '#ffd54a', 0.3, 2.5);
+        fxSparks(b.x, b.y, 8, 60, 160, cls.slanted ? '#ffffff' : '#ffd54a', 0.3, 2);
       }
       return;
     }
 
-    if (b.hippasusSqrt2Phase === 'vertical') {
-      const targetY = b.hippasusSqrt2VTargetY ?? b.y;
-      const dir = Math.sign(targetY - b.y) || 1;
-      const step = SQRT2_V_SPEED * dt;
-      let ny = b.y + dir * step;
-      const overshoot = (dir > 0 && ny >= targetY) || (dir < 0 && ny <= targetY);
-      if (overshoot) ny = targetY;
+    // ── 第二段：直線衝撞（純橫／純直，或轉成斜邊）──
+    if (phase === 'seg2') {
+      const step = Math.min(SQRT2_V_SPEED * dt, b.hippasusSqrt2Len - b.hippasusSqrt2Traveled);
+      const px = b.x, py = b.y;
+      const nx = px + b.hippasusSqrt2DirX * step;
+      const ny = py + b.hippasusSqrt2DirY * step;
 
-      b.hippasusSqrt2Afterimages.push({ x: b.x, y: b.y, life: 0.22, maxLife: 0.22 });
-      if (!b.hippasusSqrt2HasImpacted) {
-        for (const foe of getAllTargets()) {
-          if (!foe || foe.hp <= 0) continue;
-          if ((foe.player ?? foe.ownerPlayer ?? foe.owner) === b.player) continue;
-          const dist = pointToSegmentDistance(foe.x, foe.y, b.x, b.y, b.x, ny);
-          if (dist < getRadius(foe) + getRadius(b) * 0.6) {
-            b.hippasusSqrt2HasImpacted = true;
-            const dmg = hippasusOutDamage(b, foe, SQRT2_IMPACT_DMG);
-            applyDmg(foe, dmg, { attackerPlayer: b.player, attackerBall: b });
-            onHippasusHit(b);
-            foe.hippasusSqrt2MarkTimer = SQRT2_MARK_DUR;
-            pushFlash(foe.x, foe.y, 40, '#fff2c0', 0.45);
-            playHit('impact');
-          }
+      b.hippasusSqrt2Afterimages.push({ x: px, y: py, life: 0.22, maxLife: 0.22 });
+      fxSparks(px, py, 2, 20, 70, b.hippasusSqrt2Slanted ? '#ffffff' : '#ffd54a', 0.3, 2);
+      // 穿透：路徑上每個目標各命中一次，命中後不停下，繼續衝到終點
+      for (const foe of getAllTargets()) {
+        if (!foe || foe.hp <= 0) continue;
+        if ((foe.player ?? foe.ownerPlayer ?? foe.owner) === b.player) continue;
+        if (b.hippasusSqrt2HitSet.has(foe)) continue;
+        if (pointToSegmentDistance(foe.x, foe.y, px, py, nx, ny) < getRadius(foe) + getRadius(b) * 0.6) {
+          b.hippasusSqrt2HitSet.add(foe);
+          b.hippasusSqrt2HasImpacted = true;
+          sqrt2StrikeHit(b, foe, b.hippasusSqrt2Slanted);
         }
       }
-      b.y = ny;
+      b.x = nx; b.y = ny;
+      b.hippasusSqrt2Traveled += step;
+      clampSqrt2Bounds(b);
+      const hitWall = Math.abs(b.x - nx) > 0.01 || Math.abs(b.y - ny) > 0.01; // 撞到場邊就收招
 
-      const wall = getWall(), W = getW(), H = getH(), r = getRadius(b);
-      if (b.x - r < wall) b.x = wall + r;
-      if (b.x + r > W - wall) b.x = W - wall - r;
-      if (b.y - r < wall) b.y = wall + r;
-      if (b.y + r > H - wall) b.y = H - wall - r;
-
-      if (overshoot || b.hippasusSqrt2HasImpacted) {
-        b.hippasusSqrt2Phase = 'idle';
-        b.hippasusDashing = false;
-        b.hippasusSqrt2VisualTimer = 0.4; // L 形殘影短暫停留
+      if (hitWall || b.hippasusSqrt2Traveled >= b.hippasusSqrt2Len - 0.01) {
+        sqrt2Finish(b);
       }
     }
+  }
+
+  function clampSqrt2Bounds(b) {
+    const wall = getWall(), W = getW(), H = getH(), r = getRadius(b);
+    if (b.x - r < wall) b.x = wall + r;
+    if (b.x + r > W - wall) b.x = W - wall - r;
+    if (b.y - r < wall) b.y = wall + r;
+    if (b.y + r > H - wall) b.y = H - wall - r;
   }
 
   // ══════════════════════════════════════════════════════════
@@ -560,6 +752,8 @@
           b.hippasusFuseLayers = Math.min(FUSE_MAX_LAYERS, b.hippasusFuseLayers + 1);
           arr.splice(i, 1);
           pushFlash(b.x, b.y, 26, '#8fd6ff', 0.3);
+          fxRing(b.x, b.y, 8, 44, '#8fd6ff', 0.4, 3);
+          fxSparks(b.x, b.y, 12, 60, 170, '#dff6ff', 0.45, 2);
           break;
         }
       }
@@ -582,6 +776,9 @@
     });
     b.hippasusFuseLayers = 0;
     pushFlash(b.x, b.y, 44 + layers * 12, '#aee9ff', 0.45);
+    fxRing(b.x, b.y, 10, 70 + layers * 14, '#aee9ff', 0.45, 3.5);
+    fxRing(b.x, b.y, 6, 44 + layers * 10, '#ffffff', 0.35, 2);
+    fxSparks(b.x, b.y, 14 + layers * 6, 80, 240, '#cfefff', 0.5, 2, angle, 1.6);
     playHit('impact');
   }
 
@@ -600,6 +797,7 @@
       const px = fx - Math.sin(w.angle) * perp;
       const py = fy + Math.cos(w.angle) * perp;
       w.px = px; w.py = py; w.t = t; w.fx = fx; w.fy = fy;
+      fxSparks(px, py, 2, 10, 50, Math.random() < 0.5 ? '#aee9ff' : '#ffffff', 0.45, 1.8);
       const wall = getWall(), W = getW(), H = getH();
       if (px < wall || px > W - wall || py < wall || py > H - wall) { arr.splice(i, 1); continue; }
       for (const foe of getAllTargets()) {
@@ -613,6 +811,8 @@
           applyDmg(foe, dmg, { attackerPlayer: w.owner, attackerBall: owner });
           onHippasusHit(owner);
           pushFlash(px, py, 30, '#aee9ff', 0.3);
+          fxRing(px, py, 6, 46 + w.layers * 8, '#aee9ff', 0.4, 3);
+          fxSparks(px, py, 14, 80, 240, '#dff6ff', 0.45, 2);
           playHit('impact');
         }
       }
@@ -622,37 +822,38 @@
   // ══════════════════════════════════════════════════════════
   // 技能三「費氏數列追蹤彈」fibonacci_seek（v2：修正螺旋/追蹤邏輯）
   // ══════════════════════════════════════════════════════════
-  function startFibQueue(b) {
+  function startFibQueue(b, root) {
     const idx = Math.min(FIB_MAX_USE_INDEX - 1, b.hippasusFibUseIndex || 0);
     const count = FIB_SEQUENCE[idx];
-    b.hippasusFibQueue = { remaining: count, count, fired: 0, timer: 0 };
     b.hippasusFibUseIndex = (b.hippasusFibUseIndex || 0) + 1;
     if (b.hippasusFibUseIndex >= FIB_MAX_USE_INDEX) b.hippasusFibUseIndex = 0;
     pushFlash(b.x, b.y, 20, '#ffd54a', 0.2);
+    // 每 3 秒只發一輪：這一輪的 F(n) 顆同時在身邊生成，停頓後一起朝敵人飛出（不是陸續多發）
+    for (let i = 0; i < count; i++) spawnFibBullet(b, root, i, count);
   }
 
   // spiralIndex：這顆彈是本輪第幾顆（0-based）；spiralTotal：本輪總數
-  // 螺旋只用來排列「出生位置」，彈道從一開始就直接朝目標飛（真正的追蹤彈），
-  // 不再用螺旋角度去決定飛行方向（舊版 bug：角度偏移過大導致彈道背對敵人）。
+  // 先在希帕索斯周圍依黃金角螺旋「炸開」出生、初速朝外輻射，
+  // 再靠轉向追蹤慢慢拐向敵人——這樣才看得出是好幾顆各自獨立的追蹤彈，
+  // 而不是出生就已經鎖死方向、看起來像同一條彈道。
   function spawnFibBullet(b, root, spiralIndex, spiralTotal) {
-    const enemy = getNearestEnemyTo(b.x, b.y, b.player);
     const spiralAngle = spiralIndex * GOLDEN_ANGLE;
-    const spiralR = 6 * Math.sqrt(spiralIndex + 1);
-    const spawnX = b.x + Math.cos(spiralAngle) * spiralR;
-    const spawnY = b.y + Math.sin(spiralAngle) * spiralR;
-    const baseAngle = enemy
-      ? Math.atan2(enemy.y - spawnY, enemy.x - spawnX)
-      : Math.random() * Math.PI * 2;
+    const spawnR = 20 + 5 * Math.sqrt(spiralIndex + 1);
+    const spawnX = b.x + Math.cos(spiralAngle) * spawnR;
+    const spawnY = b.y + Math.sin(spiralAngle) * spawnR;
     if (!root.hippasusFibBullets) root.hippasusFibBullets = [];
     root.hippasusFibBullets.push({
       owner: b.player, ownerBall: b,
       x: spawnX, y: spawnY,
-      vx: Math.cos(baseAngle) * FIB_SPEED, vy: Math.sin(baseAngle) * FIB_SPEED,
-      target: enemy || null,
+      vx: 0, vy: 0,
+      launched: false,
+      launchDelay: FIB_LAUNCH_DELAY, // 先在原地停留短暫間隔，之後才鎖定方向直線飛出
       life: FIB_BULLET_LIFE, age: 0,
       trail: [], spiralIndex, spiralTotal,
     });
     pushFlash(spawnX, spawnY, 8, '#fff2c0', 0.12);
+    fxRing(spawnX, spawnY, 2, 14, '#fff2c0', 0.25, 1.6);
+    fxSparks(spawnX, spawnY, 4, 20, 70, '#ffd54a', 0.3, 1.6);
   }
 
   function updateFibQueue(b, dt, root) {
@@ -676,24 +877,26 @@
       const bullet = arr[i];
       bullet.age += dt;
       if (bullet.age >= bullet.life) { arr.splice(i, 1); continue; }
-      if (!bullet.target || bullet.target.hp <= 0) {
-        bullet.target = getNearestEnemyTo(bullet.x, bullet.y, bullet.owner);
+
+      if (!bullet.launched) {
+        bullet.launchDelay -= dt;
+        if (bullet.launchDelay > 0) continue; // 短暫間隔內原地停留，不移動也不判定碰撞
+        // 間隔結束：只鎖定一次方向，之後就是直線飛行，不會再追蹤轉向
+        bullet.launched = true;
+        const enemy = getNearestEnemyTo(bullet.x, bullet.y, bullet.owner);
+        const angle = enemy
+          ? Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x)
+          : Math.random() * Math.PI * 2;
+        bullet.vx = Math.cos(angle) * FIB_SPEED;
+        bullet.vy = Math.sin(angle) * FIB_SPEED;
+        fxRing(bullet.x, bullet.y, 3, 16, '#fff2c0', 0.2, 1.6);
+        fxSparks(bullet.x, bullet.y, 4, 40, 120, '#ffd54a', 0.25, 1.8, angle, 0.6);
       }
-      if (bullet.target) {
-        const desired = Math.atan2(bullet.target.y - bullet.y, bullet.target.x - bullet.x);
-        const current = Math.atan2(bullet.vy, bullet.vx);
-        let diff = desired - current;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        const maxTurn = FIB_TURN_RATE * dt;
-        const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
-        const newAngle = current + turn;
-        bullet.vx = Math.cos(newAngle) * FIB_SPEED;
-        bullet.vy = Math.sin(newAngle) * FIB_SPEED;
-      }
+
       bullet.x += bullet.vx * dt;
       bullet.y += bullet.vy * dt;
       bullet.trail.push({ x: bullet.x, y: bullet.y });
+      if (Math.random() < 0.6) fxSparks(bullet.x, bullet.y, 1, 6, 24, '#ffd54a', 0.35, 1.4);
       if (bullet.trail.length > 10) bullet.trail.shift();
       if (bullet.x < wall || bullet.x > W - wall || bullet.y < wall || bullet.y > H - wall) {
         arr.splice(i, 1); continue;
@@ -707,6 +910,8 @@
           applyDmg(foe, dmg, { attackerPlayer: bullet.owner, attackerBall: owner });
           onHippasusHit(owner);
           pushFlash(bullet.x, bullet.y, 16, '#ffd54a', 0.2);
+          fxRing(bullet.x, bullet.y, 3, 24, '#ffd54a', 0.28, 2);
+          fxSparks(bullet.x, bullet.y, 8, 60, 180, '#fff2c0', 0.35, 2);
           playHit('knife');
           arr.splice(i, 1);
           break;
@@ -742,6 +947,15 @@
       seed: Math.random() * 1000,
     });
     pushFlash(midX, midY, VENN_RADIUS + half, '#ffd54a', 0.55);
+    for (const [vx, vy] of [[x1, y1], [x2, y2]]) {
+      fxRing(vx, vy, 8, VENN_RADIUS * 1.25, '#ffd54a', 0.6, 3.5);
+      fxRing(vx, vy, 4, VENN_RADIUS * 0.8, '#fff2c0', 0.45, 2);
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2;
+        fxSparks(vx + Math.cos(a) * VENN_RADIUS, vy + Math.sin(a) * VENN_RADIUS, 1, 30, 90, '#ffe9a8', 0.6, 2, a, 0.3);
+      }
+    }
+    fxRing(midX, midY, 6, VENN_RADIUS * 0.6, '#ffffff', 0.5, 3);
     playHit('impact');
   }
 
@@ -751,7 +965,29 @@
     for (let i = arr.length - 1; i >= 0; i--) {
       const z = arr[i];
       z.life -= dt;
-      if (z.life <= 0) { arr.splice(i, 1); continue; }
+      if (z.life <= 0) {
+        fxRing(z.x1, z.y1, z.radius, z.radius * 0.4, '#ffd54a', 0.4, 2.5);
+        fxRing(z.x2, z.y2, z.radius, z.radius * 0.4, '#ffd54a', 0.4, 2.5);
+        arr.splice(i, 1); continue;
+      }
+      // 交集區粒子上升、圓周粉筆塵飄散
+      if (Math.random() < 0.7) {
+        for (let tries = 0; tries < 6; tries++) {
+          const a = Math.random() * Math.PI * 2, rr = Math.random() * z.radius;
+          const px = z.x1 + Math.cos(a) * rr, py = z.y1 + Math.sin(a) * rr;
+          if (vennContainment(z, px, py) === 2) {
+            fxPush({ k: 'spark', x: px, y: py, vx: (Math.random() - 0.5) * 10, vy: -10 - Math.random() * 20,
+                     rise: 30, color: '#fff2c0', life: 0.8, age: 0, size: 1.8 });
+            break;
+          }
+        }
+      }
+      if (Math.random() < 0.5) {
+        const a = Math.random() * Math.PI * 2;
+        const cx0 = Math.random() < 0.5 ? z.x1 : z.x2, cy0 = cx0 === z.x1 ? z.y1 : z.y2;
+        fxPush({ k: 'spark', x: cx0 + Math.cos(a) * z.radius, y: cy0 + Math.sin(a) * z.radius,
+                 vx: Math.cos(a) * 14, vy: Math.sin(a) * 14, color: '#ffd54a', life: 0.7, age: 0, size: 1.5 });
+      }
       for (const foe of getAllTargets()) {
         if (!foe || foe.hp <= 0) continue;
         if ((foe.player ?? foe.ownerPlayer ?? foe.owner) === z.owner) continue;
@@ -813,9 +1049,8 @@
     if (b.hippasusFibTimer > 0) b.hippasusFibTimer -= dt;
     if (enemy && b.hippasusFibTimer <= 0 && !b.hippasusFibQueue) {
       b.hippasusFibTimer = FIB_CD;
-      startFibQueue(b);
+      startFibQueue(b, root);
     }
-    updateFibQueue(b, dt, root);
 
     if (b.hippasusVennTimer > 0) b.hippasusVennTimer -= dt;
     if (enemy && b.hippasusVennTimer <= 0) {
@@ -870,10 +1105,14 @@
     c.restore();
   }
 
+  function getGridSize() {
+    return Math.max(26, Math.min(48, Math.round(Math.min(getW(), getH()) / 11)));
+  }
+
   function drawCoordinatePlane(c, root) {
     const W = getW(), H = getH();
     const cx = W / 2, cy = H / 2;
-    const gridSize = Math.max(26, Math.min(48, Math.round(Math.min(W, H) / 11)));
+    const gridSize = getGridSize();
 
     c.save();
     // 細格線
@@ -988,16 +1227,50 @@
         c.restore();
       }
 
-      // 交集中央顯示倍率標籤
-      const midX = (z.x1 + z.x2) / 2, midY = (z.y1 + z.y2) / 2;
+      // 交集脈動：由交集向外擴散的光弧（不用文字）
       c.save();
-      c.font = 'bold 11px sans-serif';
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.globalAlpha = (0.55 + pulse * 0.3) * fade;
-      c.fillStyle = '#fff6d8';
-      c.shadowColor = '#ffd54a'; c.shadowBlur = 6;
-      c.fillText(`×${VENN_INT_DMG_MULT}`, midX, midY);
+      c.beginPath(); c.arc(z.x1, z.y1, z.radius, 0, Math.PI * 2); c.clip();
+      c.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 3; k++) {
+        const ph = (elapsed * 0.9 + k / 3) % 1;
+        c.strokeStyle = `rgba(255,243,200,${(1 - ph) * 0.55 * fade})`;
+        c.lineWidth = 2 * (1 - ph) + 0.6;
+        c.beginPath(); c.arc(z.x2, z.y2, z.radius * (0.25 + 0.75 * ph), 0, Math.PI * 2); c.stroke();
+      }
       c.restore();
+
+      // 受影響敵人的標記：交集＝旋轉金色雙環＋四個向內箭頭；單圓＝淡青虛線環
+      for (const foe of getAllTargets()) {
+        if (!foe || foe.hp <= 0) continue;
+        if ((foe.player ?? foe.ownerPlayer ?? foe.owner) === z.owner) continue;
+        const kind = vennContainment(z, foe.x, foe.y);
+        if (kind === 0) continue;
+        const fr = getRadius(foe) + 7;
+        c.save();
+        c.translate(foe.x, foe.y);
+        c.rotate(elapsed * (kind === 2 ? 2.2 : -1.2));
+        c.globalCompositeOperation = 'lighter';
+        if (kind === 2) {
+          c.strokeStyle = `rgba(255,236,160,${0.85 * fade})`; c.lineWidth = 2.2; c.setLineDash([10, 5]);
+          c.shadowColor = '#ffd54a'; c.shadowBlur = 10;
+          c.beginPath(); c.arc(0, 0, fr, 0, Math.PI * 2); c.stroke();
+          c.setLineDash([3, 6]); c.strokeStyle = `rgba(255,255,255,${0.7 * fade})`; c.lineWidth = 1.4;
+          c.beginPath(); c.arc(0, 0, fr + 6, 0, Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+          c.strokeStyle = `rgba(255,213,74,${0.9 * fade})`; c.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            c.rotate(Math.PI / 2);
+            c.beginPath();
+            c.moveTo(fr + 15, 0); c.lineTo(fr + 6, 0);
+            c.moveTo(fr + 10, -4); c.lineTo(fr + 6, 0); c.lineTo(fr + 10, 4);
+            c.stroke();
+          }
+        } else {
+          c.strokeStyle = `rgba(160,225,255,${0.6 * fade})`; c.lineWidth = 1.6; c.setLineDash([4, 7]);
+          c.beginPath(); c.arc(0, 0, fr, 0, Math.PI * 2); c.stroke();
+        }
+        c.restore();
+      }
     }
   }
 
@@ -1031,39 +1304,49 @@
     }
   }
 
-  // ── 繪製：餘弦波彗星拖尾 ──
+  // ── 繪製：餘弦波軌跡（畫成虛線函數曲線，像課本畫三角函數圖一樣） ──
   function drawCosWaves(c, elapsed, root) {
     if (!root.hippasusCosWaves) return;
     for (const w of root.hippasusCosWaves) {
       if (w.px == null) continue;
       c.save();
       c.globalCompositeOperation = 'lighter';
-      // 拖尾曲線（真實取樣點連線，而非離散殘影點）
-      if (w.trail.length > 1) {
-        c.lineCap = 'round';
-        for (let k = 1; k < w.trail.length; k++) {
-          const p0 = w.trail[k - 1], p1 = w.trail[k];
-          const frac = k / w.trail.length;
-          c.strokeStyle = `rgba(255,213,74,${0.08 + frac * 0.5})`;
-          c.lineWidth = 1.2 + frac * 3.2;
-          c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
-        }
+
+      // 虛線描出完整曲線（從起點到目前位置，依取樣步進重建 y = A·sin(ωt)）
+      c.strokeStyle = 'rgba(255,213,74,0.8)';
+      c.lineWidth = 2;
+      c.setLineDash([7, 6]);
+      c.lineDashOffset = -w.age * 40; // 虛線緩慢流動，強化「函數曲線」的動態感
+      c.beginPath();
+      const sampleStep = 8;
+      let started = false;
+      for (let d = 0; d <= w.dist; d += sampleStep) {
+        const t = d / w.speed;
+        const fx = w.x0 + Math.cos(w.angle) * d;
+        const fy = w.y0 + Math.sin(w.angle) * d;
+        const perp = w.amp * Math.sin(w.omega * t);
+        const px = fx - Math.sin(w.angle) * perp;
+        const py = fy + Math.cos(w.angle) * perp;
+        if (!started) { c.moveTo(px, py); started = true; } else { c.lineTo(px, py); }
       }
-      // 彗星頭部光暈
-      const grad = c.createRadialGradient(w.px, w.py, 0, w.px, w.py, 13);
+      c.stroke();
+      c.setLineDash([]);
+
+      // 彈頭光點（標示目前所在位置）
+      const grad = c.createRadialGradient(w.px, w.py, 0, w.px, w.py, 11);
       grad.addColorStop(0, 'rgba(255,250,225,0.95)');
       grad.addColorStop(0.45, 'rgba(255,213,74,0.75)');
       grad.addColorStop(1, 'rgba(255,213,74,0)');
       c.fillStyle = grad;
-      c.beginPath(); c.arc(w.px, w.py, 11, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(w.px, w.py, 9, 0, Math.PI * 2); c.fill();
       c.globalAlpha = 1;
       c.fillStyle = '#fffaf0';
-      c.beginPath(); c.arc(w.px, w.py, 3.2, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(w.px, w.py, 3, 0, Math.PI * 2); c.fill();
       c.restore();
     }
   }
 
-  // ── 繪製：根號二衝擊 L 形路徑（手繪幾何感＋直角記號＋殘影） ──
+  // ── 繪製：根號二衝擊（L 形路徑＋斜邊＋座標讀數 a / b / c） ──
   function drawSqrt2(c, elapsed, b) {
     // 速度殘影（衝刺中的半透明球體殘像）
     if (b.hippasusSqrt2Afterimages && b.hippasusSqrt2Afterimages.length) {
@@ -1087,40 +1370,70 @@
     const sx = b.hippasusSqrt2StartX, sy = b.hippasusSqrt2StartY;
     const cx = b.hippasusSqrt2CornerX, cy = b.hippasusSqrt2CornerY;
     if (sx == null || cx == null) return;
-    const fade = phase === 'idle' ? Math.max(0, (b.hippasusSqrt2VisualTimer || 0) / 0.4) : 1;
+    const fade = phase === 'idle' ? Math.max(0, (b.hippasusSqrt2VisualTimer || 0) / 0.45) : 1;
+    const inSeg2 = phase === 'seg2' || phase === 'idle';
+    const slanted = !!b.hippasusSqrt2Slanted;
 
     c.save();
     c.globalAlpha = fade;
-    // 橫段（手繪雙線效果）
+    // 第一段
     c.strokeStyle = 'rgba(255,213,74,0.9)';
     c.lineWidth = 2.6;
     c.shadowColor = '#ffd54a'; c.shadowBlur = 6;
     c.beginPath(); c.moveTo(sx, sy); c.lineTo(cx, cy); c.stroke();
-    // 直段
-    if (phase === 'vertical' || phase === 'idle') {
+    // 第二段
+    if (inSeg2) {
+      c.strokeStyle = slanted ? 'rgba(255,255,255,0.95)' : 'rgba(255,213,74,0.9)';
       c.beginPath(); c.moveTo(cx, cy); c.lineTo(b.x, b.y); c.stroke();
     }
-    // 直角記號（像幾何證明圖的 90° 方框）
-    c.save();
-    c.translate(cx, cy);
-    const vDirY = Math.sign((b.hippasusSqrt2VTargetY ?? cy) - cy) || 1;
-    const hDirX = Math.sign(cx - sx) || 1;
-    c.strokeStyle = 'rgba(255,245,210,0.85)';
-    c.lineWidth = 1.6;
-    const sq = 9;
-    c.strokeRect(-hDirX * sq, 0, hDirX * sq, vDirY * sq);
-    c.restore();
-    // 斜邊（虛線，√2 的意象）
-    c.strokeStyle = 'rgba(255,245,210,0.6)';
-    c.lineWidth = 1.4;
-    c.shadowBlur = 0;
-    c.setLineDash([6, 5]);
-    c.beginPath(); c.moveTo(sx, sy); c.lineTo(b.x, b.y); c.stroke();
-    c.setLineDash([]);
+    // 直角記號（只有第二段維持純橫／直時才畫）
+    if (inSeg2 && !slanted && (b.x !== cx || b.y !== cy)) {
+      c.save();
+      const inLen = Math.hypot(cx - sx, cy - sy) || 1;
+      const outLen = Math.hypot(b.x - cx, b.y - cy) || 1;
+      const ix = -(cx - sx) / inLen, iy = -(cy - sy) / inLen;
+      const ox = (b.x - cx) / outLen, oy = (b.y - cy) / outLen;
+      const sq = 9;
+      c.strokeStyle = 'rgba(255,245,210,0.85)';
+      c.lineWidth = 1.6;
+      c.shadowBlur = 0;
+      c.beginPath();
+      c.moveTo(cx + ix * sq, cy + iy * sq);
+      c.lineTo(cx + ix * sq + ox * sq, cy + iy * sq + oy * sq);
+      c.lineTo(cx + ox * sq, cy + oy * sq);
+      c.stroke();
+      c.restore();
+    }
+    // 斜邊：移動中是虛線；命中後閃成實線（斜擊更粗更亮）
+    if (phase === 'idle' && b.hippasusSqrt2HasImpacted) {
+      c.strokeStyle = slanted ? 'rgba(255,255,255,0.95)' : 'rgba(255,245,210,0.75)';
+      c.lineWidth = slanted ? 4.2 : 2.4;
+      c.shadowColor = slanted ? '#ffffff' : '#ffd54a'; c.shadowBlur = slanted ? 14 : 8;
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(b.x, b.y); c.stroke();
+    } else {
+      c.strokeStyle = 'rgba(255,245,210,0.6)';
+      c.lineWidth = 1.4;
+      c.shadowBlur = 0;
+      c.setLineDash([6, 5]);
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(b.x, b.y); c.stroke();
+      c.setLineDash([]);
+    }
+
+    // 尺寸刻度（像製圖的標註線）：三邊端點各一小橫線，不使用文字
+    const tick = (x1, y1, x2, y2) => {
+      const L = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const nx = -(y2 - y1) / L * 6, ny = (x2 - x1) / L * 6;
+      for (const [qx, qy] of [[x1, y1], [x2, y2]]) {
+        c.beginPath(); c.moveTo(qx - nx, qy - ny); c.lineTo(qx + nx, qy + ny); c.stroke();
+      }
+    };
+    c.strokeStyle = 'rgba(255,245,210,0.8)'; c.lineWidth = 1.5; c.shadowBlur = 0;
+    tick(sx, sy, cx, cy);
+    if (inSeg2) { tick(cx, cy, b.x, b.y); tick(sx, sy, b.x, b.y); }
     c.restore();
   }
 
-  // ── 繪製：疊合函數炮雙螺旋波紋（sin / cos 分量各自成一條軌跡） ──
+  // ── 繪製：疊合函數炮雙螺旋波紋（sin / cos 分量各自成一條虛線函數曲線） ──
   function drawFuseWaves(c, root) {
     if (!root.hippasusFuseWaves) return;
     for (const w of root.hippasusFuseWaves) {
@@ -1128,18 +1441,18 @@
       c.save();
       c.globalCompositeOperation = 'lighter';
 
-      // 雙螺旋：分別重建 sin 分量與 cos 分量的歷史軌跡
-      const steps = 26;
+      // 雙曲線：sin 分量與 cos 分量各畫成一條虛線，從起點描到目前位置
+      const sampleStep = 7;
       c.lineCap = 'round';
       for (let variant = 0; variant < 2; variant++) {
+        c.setLineDash(variant === 0 ? [8, 5] : [4, 6]);
+        c.lineDashOffset = -w.age * (variant === 0 ? 50 : 36);
         c.beginPath();
         let started = false;
-        for (let k = steps; k >= 0; k--) {
-          const backDist = w.dist - k * 9;
-          if (backDist < 0) continue;
-          const bt = backDist / w.speed;
-          const fx = w.x0 + Math.cos(w.angle) * backDist;
-          const fy = w.y0 + Math.sin(w.angle) * backDist;
+        for (let d = 0; d <= w.dist; d += sampleStep) {
+          const bt = d / w.speed;
+          const fx = w.x0 + Math.cos(w.angle) * d;
+          const fy = w.y0 + Math.sin(w.angle) * d;
           const perp = variant === 0
             ? 14 * Math.sin(w.omega * bt)
             : 10 * Math.cos(w.omega * bt);
@@ -1147,10 +1460,11 @@
           const py = fy + Math.cos(w.angle) * perp;
           if (!started) { c.moveTo(px, py); started = true; } else { c.lineTo(px, py); }
         }
-        c.strokeStyle = variant === 0 ? 'rgba(142,214,255,0.55)' : 'rgba(255,255,255,0.4)';
-        c.lineWidth = 2.4 + w.layers * 0.8;
+        c.strokeStyle = variant === 0 ? 'rgba(142,214,255,0.8)' : 'rgba(255,255,255,0.65)';
+        c.lineWidth = 2 + w.layers * 0.7;
         c.stroke();
       }
+      c.setLineDash([]);
 
       // 波前光球
       const grad = c.createRadialGradient(w.px, w.py, 0, w.px, w.py, w.halfWidth + 8);
@@ -1169,6 +1483,18 @@
     for (const bullet of root.hippasusFibBullets) {
       c.save();
       c.globalCompositeOperation = 'lighter';
+      if (!bullet.launched) {
+        // 間隔內：原地蓄力的小脈衝光點
+        const chargeFrac = 1 - Math.max(0, bullet.launchDelay) / FIB_LAUNCH_DELAY;
+        c.globalAlpha = 0.5 + chargeFrac * 0.4;
+        c.strokeStyle = '#ffe9a8';
+        c.lineWidth = 1.4;
+        c.beginPath(); c.arc(bullet.x, bullet.y, 3 + chargeFrac * 4, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = 'rgba(255,245,210,0.6)';
+        c.beginPath(); c.arc(bullet.x, bullet.y, 2, 0, Math.PI * 2); c.fill();
+        c.restore();
+        continue;
+      }
       if (bullet.trail.length > 1) {
         c.lineCap = 'round';
         for (let k = 1; k < bullet.trail.length; k++) {
@@ -1189,42 +1515,75 @@
     }
   }
 
-  // ── 繪製：√2 印記（純視覺） ──
+  // ── 繪製：√2 印記（旋轉虛線環＋直角三角形符文，無文字） ──
   function drawSqrt2Marks(c, elapsed, root) {
     for (const b of (root.balls || [])) {
       if (!b || b.hp <= 0 || !(b.hippasusSqrt2MarkTimer > 0)) continue;
+      const k = Math.min(1, b.hippasusSqrt2MarkTimer / 0.4);
       const pulse = 0.6 + 0.4 * Math.sin(elapsed * 7);
+      const rr = getRadius(b) + 9;
       c.save();
-      c.translate(b.x, b.y - getRadius(b) - 16);
-      c.font = 'bold 15px serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillStyle = `rgba(255,242,192,${0.85 * pulse})`;
-      c.shadowColor = '#ffd54a'; c.shadowBlur = 9;
-      c.fillText('√2', 0, 0);
+      c.translate(b.x, b.y);
+      c.globalCompositeOperation = 'lighter';
+      c.shadowColor = '#ffd54a'; c.shadowBlur = 8;
+      c.save();
+      c.rotate(elapsed * 1.6);
+      c.strokeStyle = `rgba(255,236,160,${0.8 * k})`; c.lineWidth = 1.8; c.setLineDash([5, 5]);
+      c.beginPath(); c.arc(0, 0, rr + pulse * 2, 0, Math.PI * 2); c.stroke();
+      c.restore();
+      c.setLineDash([]);
+      // 頭頂直角三角形符文（含直角記號）
+      c.translate(0, -rr - 12);
+      c.strokeStyle = `rgba(255,245,210,${0.9 * k * pulse})`; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(-8, 6); c.lineTo(8, 6); c.lineTo(8, -6); c.closePath(); c.stroke();
+      c.beginPath(); c.moveTo(4, 6); c.lineTo(4, 2); c.lineTo(8, 2); c.stroke();
       c.restore();
     }
   }
 
-  // ── 繪製：被動一「極限收斂」環形量表 ──
-  function drawConvergenceRing(c, b) {
+  // ── 繪製：被動一「極限收斂」環形量表＋環繞光點 ──
+  function drawConvergenceRing(c, elapsed, b) {
     const stacks = Math.min(CONV_MAX_STACKS, b.hippasusConvergenceStacks || 0);
     if (stacks <= 0) return;
     const frac = stacks / CONV_MAX_STACKS;
     const r = getRadius(b) + 6;
     c.save();
     c.translate(b.x, b.y);
+    // 光暈（層數越高越亮）
+    c.globalCompositeOperation = 'lighter';
+    const gr = r + 16 + frac * 10;
+    const g = c.createRadialGradient(0, 0, r * 0.6, 0, 0, gr);
+    g.addColorStop(0, `rgba(255,213,74,${0.05 + frac * 0.2})`);
+    g.addColorStop(1, 'rgba(255,213,74,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, gr, 0, Math.PI * 2); c.fill();
+    c.globalCompositeOperation = 'source-over';
+    // 量表
+    c.save();
     c.rotate(-Math.PI / 2);
-    c.strokeStyle = 'rgba(80,60,10,0.4)';
-    c.lineWidth = 3;
+    c.strokeStyle = 'rgba(80,60,10,0.4)'; c.lineWidth = 3;
     c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
     const grad = c.createLinearGradient(-r, 0, r, 0);
-    grad.addColorStop(0, '#ffe28b');
-    grad.addColorStop(1, '#ffb13a');
-    c.strokeStyle = grad;
-    c.lineWidth = 3;
-    c.shadowColor = '#ffd54a'; c.shadowBlur = frac >= 1 ? 10 : 4;
+    grad.addColorStop(0, '#ffe28b'); grad.addColorStop(1, '#ffb13a');
+    c.strokeStyle = grad; c.lineWidth = 3;
+    c.shadowColor = '#ffd54a'; c.shadowBlur = frac >= 1 ? 12 : 4;
     c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2 * frac); c.stroke();
+    c.restore();
+    // 環繞光點（每 4 層一顆）
+    c.globalCompositeOperation = 'lighter';
+    const orbs = Math.max(1, Math.ceil(stacks / 4));
+    for (let i = 0; i < orbs; i++) {
+      const a = elapsed * (2 + frac * 3) + (i / orbs) * Math.PI * 2;
+      const rr = r + 6 + Math.sin(elapsed * 3 + i) * 2;
+      c.fillStyle = 'rgba(255,236,160,0.9)';
+      c.shadowColor = '#ffd54a'; c.shadowBlur = 8;
+      c.beginPath(); c.arc(Math.cos(a) * rr, Math.sin(a) * rr, 2 + frac * 1.5, 0, Math.PI * 2); c.fill();
+    }
+    // 滿層：外圈脈衝
+    if (stacks >= CONV_MAX_STACKS) {
+      const pr = r + 9 + (Math.sin(elapsed * 6) + 1) * 3;
+      c.strokeStyle = 'rgba(255,243,200,0.8)'; c.lineWidth = 1.6;
+      c.beginPath(); c.arc(0, 0, pr, 0, Math.PI * 2); c.stroke();
+    }
     c.restore();
   }
 
@@ -1257,7 +1616,7 @@
     c.clearRect(0, 0, W, H);
     if (!active) return;
 
-    drawCoordinatePlane(c, root);
+    if ((root.balls || []).some(b => b && b.hp > 0 && b.char && b.char.type === TYPE)) drawCoordinatePlane(c, root);
     drawVennZones(c, elapsed, root);
     drawFuseItems(c, elapsed, root);
     drawCosWaves(c, elapsed, root);
@@ -1268,11 +1627,12 @@
       if (!b || !b.char || b.char.type !== TYPE) continue;
       if (b.hp <= 0) continue;
       drawSqrt2(c, elapsed, b);
-      drawConvergenceRing(c, b);
+      drawConvergenceRing(c, elapsed, b);
     }
 
     drawSqrt2Marks(c, elapsed, root);
     drawZenoTexts(c, root);
+    drawFx(c, root);
   }
 
   // ══════════════════════════════════════════════════════════
@@ -1287,6 +1647,7 @@
     delete root.hippasusFibBullets;
     delete root.hippasusVennZones;
     delete root.hippasusZenoTexts;
+    delete root.hippasusFx;
   }
 
   function isBattleActive() {
@@ -1337,6 +1698,7 @@
     updateFuseItems(dt, root);
     updateFibBullets(dt, root);
     updateVennZones(dt, root);
+    updateFx(dt, root);
 
     for (const b of (root.balls || [])) {
       if (b && b.hippasusSqrt2MarkTimer > 0) {
@@ -1354,6 +1716,7 @@
     }
 
     const active = hippasuses.length > 0
+      || (root.hippasusFx && root.hippasusFx.length > 0)
       || (root.hippasusCosWaves && root.hippasusCosWaves.length > 0)
       || (root.hippasusFuseWaves && root.hippasusFuseWaves.length > 0)
       || (root.hippasusFuseItems && root.hippasusFuseItems.length > 0)
